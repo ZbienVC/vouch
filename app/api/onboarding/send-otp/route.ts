@@ -1,17 +1,5 @@
 ﻿import { NextRequest, NextResponse } from "next/server"
-
-interface OtpEntry {
-  otp: string
-  expiresAt: number
-}
-
-declare global {
-  // eslint-disable-next-line no-var
-  var __otpStore: Map<string, OtpEntry> | undefined
-}
-
-const otpStore: Map<string, OtpEntry> =
-  global.__otpStore ?? (global.__otpStore = new Map<string, OtpEntry>())
+import { issueOtp, otpStore } from "@/lib/otp"
 
 interface SendOtpBody {
   email: string
@@ -25,12 +13,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid email" }, { status: 400 })
   }
 
-  const otp = Math.floor(100000 + Math.random() * 900000).toString()
-  const expiresAt = Date.now() + 10 * 60 * 1000
-
-  otpStore.set(email, { otp, expiresAt })
-
-  console.log(`[DEV] OTP for ${email}: ${otp}`)
+  // TODO: email the code to the user. It is deliberately never logged.
+  issueOtp(otpStore, email)
 
   return NextResponse.json({ success: true })
 }
