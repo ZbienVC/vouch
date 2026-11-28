@@ -2,6 +2,7 @@ import { auth } from "@clerk/nextjs/server"
 import { prisma } from "@/lib/prisma"
 import Link from "next/link"
 import DealDetailClient from "./DealDetailClient"
+import { canViewDeal } from "@/lib/deal-access"
 
 interface PageProps {
   params: Promise<{ id: string }>
@@ -35,7 +36,9 @@ export default async function DealPage({ params }: PageProps) {
     },
   })
 
-  if (!deal) {
+  // Only the seeker and the referrer in this deal may see it. Everyone else
+  // gets the same "not found" page, so deal ids cannot be probed.
+  if (!deal || !canViewDeal(dbUser?.id, deal)) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] text-center gap-4">
         <div
