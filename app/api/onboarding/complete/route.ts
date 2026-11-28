@@ -1,14 +1,22 @@
 import { auth } from "@clerk/nextjs/server"
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
+import { parseOnboardingInput } from "@/lib/onboarding-input"
 
 export async function POST(req: Request) {
   try {
     const { userId } = await auth()
     if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
-    const body = await req.json()
-    const { userType, fullName, avatarUrl, linkedinUrl, location, resumeUrl } = body
+    let body: unknown
+    try {
+      body = await req.json()
+    } catch {
+      return NextResponse.json({ error: "Invalid JSON" }, { status: 400 })
+    }
+    const parsed = parseOnboardingInput(body)
+    if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 })
+    const { userType, fullName, avatarUrl, linkedinUrl, location, resumeUrl } = parsed.data
 
     let userName = fullName || "there"
 
