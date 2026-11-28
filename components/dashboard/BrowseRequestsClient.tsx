@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/vouch"
 import { toast } from "@/components/ui/vouch"
 import type { MockRequest } from "@/app/api/requests/route"
+import { isSampleRequestId } from "@/lib/deal-rules"
 
 const AVATAR_COLORS = [
   "#6C63FF",
@@ -66,9 +67,11 @@ function RequestDetailModal({ request, onClose }: RequestDetailModalProps) {
   const [submitting, setSubmitting] = useState(false)
   const receivedAmount = Math.floor((request.budgetCents / 100) * 0.9)
   const budgetDollars = Math.floor(request.budgetCents / 100)
+  // Sample requests are examples only; the server refuses deals on them.
+  const isSample = isSampleRequestId(request.id)
 
   const handleAccept = async () => {
-    if (!confirmed) return
+    if (!confirmed || isSample) return
     setSubmitting(true)
     try {
       const res = await fetch("/api/deals/create", {
@@ -186,16 +189,22 @@ function RequestDetailModal({ request, onClose }: RequestDetailModalProps) {
           </div>
         </div>
 
+        {isSample && (
+          <p className="text-sm text-[var(--text-secondary)]">
+            This is a sample request that shows how Vouch works. It can&apos;t be accepted.
+          </p>
+        )}
+
         <div className="flex items-center gap-3">
           <VouchButton
             variant="primary"
             size="lg"
             className="flex-1"
-            disabled={!confirmed || submitting}
+            disabled={isSample || !confirmed || submitting}
             loading={submitting}
             onClick={handleAccept}
           >
-            Accept Deal
+            {isSample ? "Sample request" : "Accept Deal"}
           </VouchButton>
           <VouchButton variant="secondary" size="lg" onClick={onClose}>
             Close
@@ -410,7 +419,7 @@ export default function BrowseRequestsClient({
                     size="md"
                     onClick={() => setSelectedRequest(req)}
                   >
-                    View & Accept
+                    {isSampleRequestId(req.id) ? "View sample" : "View & Accept"}
                   </VouchButton>
                 </div>
               </VouchCard>
