@@ -1,18 +1,5 @@
 ﻿import { NextRequest, NextResponse } from "next/server"
-
-interface OtpEntry {
-  otp: string
-  expiresAt: number
-}
-
-declare global {
-  // eslint-disable-next-line no-var
-  var __otpStore: Map<string, OtpEntry> | undefined
-}
-
-// Use a global to share state across module reloads in dev
-const otpStore: Map<string, OtpEntry> =
-  global.__otpStore ?? (global.__otpStore = new Map<string, OtpEntry>())
+import { verifyOtp, otpStore } from "@/lib/otp"
 
 interface VerifyOtpBody {
   email: string
@@ -27,29 +14,20 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Missing email or otp" }, { status: 400 })
   }
 
-  const entry = otpStore.get(email)
-  if (!entry) {
-    return NextResponse.json(
-      { error: "No code found for this email", code: "INVALID_OTP" },
-      { status: 400 }
-    )
+  const result = verifyOtp(otpStore, email, String(otp))
+  if (!result.ok) {
+    if (result.reason === "locked") {
+      return NextResponse.json(
+        { error: "Too many wrong tries. Please wait 15 minutes and request a new code.", code: "OTP_LOCKED" },
+        { status: 429 }
+      )
+    }
+    const error =
+      result.reason === "expired" ? "Code has expired"
+      : result.reason === "missing" ? "No code found for this email"
+      : "Invalid code"
+    return NextResponse.json({ error, code: "INVALID_OTP" }, { status: 400 })
   }
 
-  if (Date.now() > entry.expiresAt) {
-    otpStore.delete(email)
-    return NextResponse.json(
-      { error: "Code has expired", code: "INVALID_OTP" },
-      { status: 400 }
-    )
-  }
-
-  if (entry.otp !== otp) {
-    return NextResponse.json(
-      { error: "Invalid code", code: "INVALID_OTP" },
-      { status: 400 }
-    )
-  }
-
-  otpStore.delete(email)
   return NextResponse.json({ success: true })
 }
