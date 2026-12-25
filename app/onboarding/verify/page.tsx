@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/vouch"
 import { toast } from "@/components/ui/vouch"
 import { useOnboardingStore } from "@/lib/onboarding-store"
-import { supabase } from "@/lib/supabase"
+import { uploadFile } from "@/lib/upload-client"
 
 const STEP_COUNT = 3
 const CURRENT_STEP = 3
@@ -105,10 +105,7 @@ export default function OnboardingVerifyPage() {
     }
     setIdUploading(true)
     try {
-      const { error } = await supabase.storage
-        .from("id-verification")
-        .upload(`${user.id}/${file.name}`, file, { upsert: true })
-      if (error) throw error
+      await uploadFile("id", file)
       setIdUploaded(true)
       toast.success("Document uploaded!")
     } catch {

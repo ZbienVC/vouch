@@ -12,7 +12,8 @@ import Image from "next/image"
 import { VouchButton } from "@/components/ui/vouch"
 import { toast } from "@/components/ui/vouch"
 import { useOnboardingStore } from "@/lib/onboarding-store"
-import { getSupabase } from "@/lib/supabase"
+import { uploadFile } from "@/lib/upload-client"
+import type { UploadKind } from "@/lib/upload-rules"
 
 const profileSchema = z.object({
   fullName: z.string().min(2, "Full name must be at least 2 characters"),
@@ -149,21 +150,15 @@ export default function OnboardingProfilePage() {
   const fullNameValue = watch("fullName") ?? ""
 
   const uploadToSupabase = async (
-    bucket: string,
-    path: string,
+    kind: UploadKind,
     file: File,
     setState: (s: UploadState) => void
   ): Promise<string> => {
     setState({ uploading: true, progress: 10, url: "", fileName: file.name, fileSize: file.size })
     try {
-      const supabaseClient = getSupabase()
-      const { data, error } = await supabaseClient.storage
-        .from(bucket)
-        .upload(path, file, { upsert: true })
-      if (error) throw error
-      const { data: urlData } = supabaseClient.storage.from(bucket).getPublicUrl(data.path)
-      setState({ uploading: false, progress: 100, url: urlData.publicUrl, fileName: file.name, fileSize: file.size })
-      return urlData.publicUrl
+      const publicUrl = (await uploadFile(kind, file)) ?? ""
+      setState({ uploading: false, progress: 100, url: publicUrl, fileName: file.name, fileSize: file.size })
+      return publicUrl
     } catch (err) {
       console.error("Upload error:", err)
       setState(emptyUpload)
@@ -182,7 +177,7 @@ export default function OnboardingProfilePage() {
     reader.readAsDataURL(file)
     if (file.size > 5 * 1024 * 1024) { toast.error("Avatar must be under 5MB"); return }
     if (!user?.id) { toast.warning("Sign in to upload photo"); return }
-    const url = await uploadToSupabase("avatars", `${user.id}/${file.name}`, file, setAvatarUpload)
+    const url = await uploadToSupabase("avatar", file, setAvatarUpload)
     if (url) toast.success("Photo uploaded!")
     else toast.warning("Photo saved locally — will sync when storage is ready")
   }
@@ -191,7 +186,7 @@ export default function OnboardingProfilePage() {
     if (file.type !== "application/pdf") { toast.error("Resume must be a PDF file"); return }
     if (file.size > 10 * 1024 * 1024) { toast.error("Resume must be under 10MB"); return }
     if (!user?.id) { toast.warning("Sign in to upload resume"); return }
-    const url = await uploadToSupabase("resumes", `${user.id}/${file.name}`, file, setResumeUpload)
+    const url = await uploadToSupabase("resume", file, setResumeUpload)
     if (url) toast.success("Resume uploaded!")
     else toast.warning("Resume saved locally — will sync when storage is ready")
   }
